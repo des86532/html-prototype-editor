@@ -1,4 +1,5 @@
 import {
+  type AnyPgColumn,
   index,
   integer,
   jsonb,
@@ -9,7 +10,14 @@ import {
   unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import type { Author, Markup, PageInfo, SecurityReport } from '@hpe/shared';
+import type {
+  Author,
+  Markup,
+  PageInfo,
+  SecurityReport,
+  VersionKind,
+  VersionSource,
+} from '@hpe/shared';
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
@@ -30,6 +38,10 @@ export const projects = pgTable(
     ownerId: text('owner_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    /** 目前正式版本（主線 head）。刪除該版本時由 API 改指向剩下最新的正式版本 */
+    headVersionId: text('head_version_id').references((): AnyPgColumn => prototypeVersions.id, {
+      onDelete: 'set null',
+    }),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [index('projects_owner_idx').on(t.ownerId)],
@@ -58,9 +70,22 @@ export const prototypeVersions = pgTable(
     analysis: jsonb('analysis').$type<SecurityReport>().notNull(),
     status: text('status').$type<'processing' | 'ready' | 'rejected'>().notNull(),
     entryCandidates: jsonb('entry_candidates').$type<string[] | null>(),
+    /** 上一個版本；刪除中間版本時 API 會把子版本接到被刪版本的 parent */
+    parentVersionId: text('parent_version_id').references((): AnyPgColumn => prototypeVersions.id, {
+      onDelete: 'set null',
+    }),
+    kind: text('kind').$type<VersionKind>().notNull().default('published'),
+    source: text('source').$type<VersionSource>().notNull().default('upload'),
+    message: text('message'),
+    /** 建立者 userId（舊資料以專案擁有者補上） */
+    createdById: text('created_by_id'),
+    manifestHash: text('manifest_hash').notNull(),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
-  (t) => [unique('prototype_versions_project_number_uq').on(t.projectId, t.number)],
+  (t) => [
+    unique('prototype_versions_project_number_uq').on(t.projectId, t.number),
+    index('prototype_versions_parent_idx').on(t.parentVersionId),
+  ],
 );
 
 export const assets = pgTable(

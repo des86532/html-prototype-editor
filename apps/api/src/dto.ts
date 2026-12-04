@@ -31,7 +31,13 @@ export function toUser(u: UserRow): User {
 }
 
 export function toProject(p: ProjectRow): Project {
-  return { id: p.id, name: p.name, ownerId: p.ownerId, createdAt: iso(p.createdAt) };
+  return {
+    id: p.id,
+    name: p.name,
+    ownerId: p.ownerId,
+    headVersionId: p.headVersionId,
+    createdAt: iso(p.createdAt),
+  };
 }
 
 export function toVersion(v: VersionRow): PrototypeVersion {
@@ -48,6 +54,11 @@ export function toVersion(v: VersionRow): PrototypeVersion {
     ...(v.status === 'processing' && v.entryCandidates?.length
       ? { entryCandidates: v.entryCandidates }
       : {}),
+    parentVersionId: v.parentVersionId,
+    kind: v.kind,
+    source: v.source,
+    message: v.message,
+    manifestHash: v.manifestHash,
     createdAt: iso(v.createdAt),
   };
 }

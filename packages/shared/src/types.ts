@@ -27,6 +27,8 @@ import type {
   UpdateThreadBodySchema,
   UpdateVersionBodySchema,
   UserSchema,
+  VersionKindSchema,
+  VersionSourceSchema,
 } from './schemas.js';
 
 export type Id = z.infer<typeof IdSchema>; // ULID
@@ -45,6 +47,8 @@ export type Thread = z.infer<typeof ThreadSchema>;
 export type PageInfo = z.infer<typeof PageInfoSchema>;
 export type SecurityReport = z.infer<typeof SecurityReportSchema>;
 export type PrototypeVersion = z.infer<typeof PrototypeVersionSchema>;
+export type VersionKind = z.infer<typeof VersionKindSchema>;
+export type VersionSource = z.infer<typeof VersionSourceSchema>;
 export type Project = z.infer<typeof ProjectSchema>;
 export type User = z.infer<typeof UserSchema>;
 export type ShareLink = z.infer<typeof ShareLinkSchema>;

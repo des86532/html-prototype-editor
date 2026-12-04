@@ -71,6 +71,11 @@ export function makeVersion(over: Partial<PrototypeVersion> = {}): PrototypeVers
       warnings: [],
     },
     status: 'ready',
+    parentVersionId: null,
+    kind: 'published',
+    source: 'upload',
+    message: null,
+    manifestHash: 'h1',
     createdAt: '2026-02-01T00:00:00.000Z',
     ...over,
   };

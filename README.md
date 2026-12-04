@@ -1,6 +1,6 @@
 # html-prototype-editor
 
-匯入 HTML 原型、在畫面上直接畫標記（矩形 / 箭頭 / 畫筆 / 螢光筆 / 文字）並附上說明，可多人即時協作（線上名單、即時游標、標記與回覆即時同步），並可連同標記匯出的審閱工具。匯入的 HTML 一律視為不受信任內容，在隔離沙箱中執行。
+匯入 HTML 原型、在畫面上直接畫標記（矩形 / 箭頭 / 畫筆 / 螢光筆 / 文字）並附上說明，可多人即時協作（線上名單、即時游標、標記與回覆即時同步），並可連同標記匯出的審閱工具。每次匯入都是一個版本，有版本時間軸、兩版之間的檔案與逐行比較，以及不改寫歷史的還原（見 [docs/VERSION-CONTROL-AI-PLAN.md](docs/VERSION-CONTROL-AI-PLAN.md) 的 V0）。匯入的 HTML 一律視為不受信任內容，在隔離沙箱中執行。
 
 完整規格與實作計畫見 [docs/SPECIFICATION.md](docs/SPECIFICATION.md)（Issue #1）。目前實作範圍是規格的 **MVP（M0–M6）**；P1（版本遷移、拖曳 pin、PNG/PDF render-worker）與 P2 尚未實作。
 

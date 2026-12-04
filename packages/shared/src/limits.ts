@@ -15,6 +15,29 @@ export const UPLOAD_LIMITS = {
   maxSingleHtmlBytes: 20 * MB,
 } as const;
 
+/** 版本歷史與比較。 */
+export const VERSION_LIMITS = {
+  /** 版本說明字數上限 */
+  maxMessageLength: 500,
+  /** 原始碼比較：單檔超過此大小就不計算逐行差異 */
+  maxDiffFileBytes: 512 * 1024,
+  /** 逐行差異每邊前後保留的未變動行數 */
+  diffContextLines: 3,
+} as const;
+
+/** 可以逐行比較的文字檔副檔名（小寫、不含點）。 */
+export const TEXT_DIFF_EXTENSIONS = [
+  'html',
+  'htm',
+  'css',
+  'js',
+  'mjs',
+  'json',
+  'svg',
+  'txt',
+  'md',
+] as const;
+
 /** 副檔名白名單（小寫、不含點）。 */
 export const ALLOWED_EXTENSIONS = [
   'html',

@@ -92,7 +92,14 @@ export async function accessVersionFor(
   if (principal.kind === 'anonymous') throw new AppError('UNAUTHENTICATED', '請先登入');
   const version = await loadVersion(ctx, versionId);
   const access = await projectAccessFor(ctx, principal, version.projectId);
+  // 分享連結使用者只看得到可用的正式版本（待審 proposal、處理中、已拒絕都當作不存在）
+  if (access.role !== 'owner' && !isSharedVersion(version)) throw new AppError('NOT_FOUND');
   return { ...access, version };
+}
+
+/** 分享連結可以看到的版本。 */
+export function isSharedVersion(v: Pick<VersionRow, 'status' | 'kind'>): boolean {
+  return v.status === 'ready' && v.kind === 'published';
 }
 
 /** session cookie 的雜湊（sessions.hash）；hub 以它找出登出的連線。 */

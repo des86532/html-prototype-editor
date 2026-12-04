@@ -107,6 +107,7 @@ export function registerShareRoutes(app: FastifyInstance, ctx: AppContext, limit
           and(
             eq(prototypeVersions.projectId, link.projectId),
             eq(prototypeVersions.status, 'ready'),
+            eq(prototypeVersions.kind, 'published'),
           ),
         )
         .orderBy(prototypeVersions.number);
