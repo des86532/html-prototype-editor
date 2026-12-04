@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -59,6 +60,8 @@ export function Composer({
   const [active, setActive] = useState(0);
   /** Esc 或剛插入過的觸發位置：同一個位置不再自動開啟面板 */
   const dismissedAt = useRef<number | null>(null);
+  /** 插入後要放回的游標位置（等 value commit 後在 layout effect 設定） */
+  const pendingCaret = useRef<number | null>(null);
   const panelId = useId();
 
   const mentionOptions = useMemo(() => {
@@ -106,13 +109,20 @@ export function Composer({
     if (!el || !trigger) return;
     const r = applyInsert(el.value, trigger, text);
     dismissedAt.current = trigger.start;
+    pendingCaret.current = r.caret;
     setValue(r.value);
     setTrigger(null);
-    requestAnimationFrame(() => {
-      el.focus({ preventScroll: true });
-      el.setSelectionRange(r.caret, r.caret);
-    });
   };
+  // 插入後在 commit 當下（下一個按鍵之前）把游標放回插入點；
+  // 用 requestAnimationFrame 會讓緊接著輸入的字先打在 textarea 結尾，再被移到中間。
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const caret = pendingCaret.current;
+    if (!el || caret === null) return;
+    pendingCaret.current = null;
+    el.focus({ preventScroll: true });
+    el.setSelectionRange(caret, caret);
+  }, [value]);
   const insertOption = (i: number) => {
     if (trigger?.kind === 'color') insert(COLOR_PRESETS[i]!);
     else {
