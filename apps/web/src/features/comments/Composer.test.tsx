@@ -47,6 +47,17 @@ describe('Composer # and @ assists', () => {
     expect(box).toHaveFocus();
   });
 
+  it('typing right after an insert continues at the insertion point', async () => {
+    const user = userEvent.setup();
+    const { box } = setup();
+    await user.type(box, 'tail');
+    box.setSelectionRange(0, 0);
+    await user.keyboard('#');
+    await user.click(screen.getAllByRole('option')[0]!);
+    await user.keyboard(' x');
+    expect(box.value).toBe('#e5484d xtail');
+  });
+
   it('Escape closes only the panel; a second Escape reaches onEscape', async () => {
     const user = userEvent.setup();
     const { box, onEscape } = setup();
