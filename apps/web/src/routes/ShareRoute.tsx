@@ -34,9 +34,12 @@ export function ShareRoute() {
   });
 
   const versions = resolved.data?.versions ?? [];
+  const headId = resolved.data?.project.headVersionId;
+  // 沒指定版本時看目前版本（head）；head 不在可分享清單時退回編號最大的可用版本
   const version = versionNumber
     ? versions.find((v) => v.number === Number(versionNumber))
-    : [...versions].filter((v) => v.status === 'ready').sort((a, b) => b.number - a.number)[0];
+    : (versions.find((v) => v.id === headId) ??
+      [...versions].filter((v) => v.status === 'ready').sort((a, b) => b.number - a.number)[0]);
 
   const detail = useQuery({
     queryKey: ['version', version?.id, 'share', shareToken],

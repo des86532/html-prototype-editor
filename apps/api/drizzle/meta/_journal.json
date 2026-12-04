@@ -29,6 +29,13 @@
       "when": 1794717202976,
       "tag": "0003_thread_rev",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796345904284,
+      "tag": "0004_version_history",
+      "breakpoints": true
     }
   ]
 }

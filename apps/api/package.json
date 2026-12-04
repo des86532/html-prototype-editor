@@ -18,6 +18,7 @@
     "@fastify/websocket": "^11.3.7",
     "@hpe/exporter": "workspace:*",
     "@hpe/shared": "workspace:*",
+    "diff": "^9.0.0",
     "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",

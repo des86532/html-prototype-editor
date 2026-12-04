@@ -1,13 +1,20 @@
 import { AppError, UPLOAD_LIMITS } from '@hpe/shared';
-import { eq, inArray, max, sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import mime from 'mime-types';
 import type { Db } from '../db/client.js';
-import { assets, projects, prototypeVersions } from '../db/schema.js';
+import { assets, prototypeVersions } from '../db/schema.js';
 import { newContentKey, newId, sha256Hex } from '../ids.js';
 import type { StorageAdapter } from '../storage/types.js';
+import {
+  advanceHeadIfNewer,
+  loadVersionRow,
+  lockProject,
+  manifestHashOf,
+  nextVersionNumber,
+} from '../versions/history.js';
 import { analyzeBundle } from './analyze.js';
 import { detectEntry } from './entryDetect.js';
-import { extensionOf, finalizeEntries, type BundleFile } from './validateEntries.js';
+import { extensionOf, finalizeEntries, isPagePath, type BundleFile } from './validateEntries.js';
 
 /** 匯入時持 shared lock、清除孤立 blob 時持 exclusive lock，避免剛寫入的 blob 被誤刪。 */
 export const BLOB_LOCK_KEY = 7_301_001;
@@ -69,7 +76,10 @@ export interface ImportResult {
 
 /**
  * 分析 bundle、把內容定址的 blob 寫入 storage，並建立版本（含 assets）。
- * 入口不明確（多個 HTML 且沒有 index.html）時版本狀態為 `processing`，附 entryCandidates。
+ * 新版本接在目前 head 之後（parent = head），並沿用 head 的 CDN 白名單；
+ * 沒有指定入口時，若 head 的入口頁仍存在就沿用。
+ * 入口不明確（多個 HTML 且沒有 index.html）時版本狀態為 `processing`，附 entryCandidates，
+ * 這時 head 不移動，等選定入口（PATCH /versions/:id）才成為 head。
  */
 export async function importBundle(
   deps: ImportDeps,
@@ -77,12 +87,10 @@ export async function importBundle(
     projectId: string;
     files: BundleFile[];
     entryPage?: string | undefined;
+    message?: string | undefined;
+    createdById: string;
   },
 ): Promise<ImportResult> {
-  const cdnAllowlist: string[] = [];
-  const { report, pages } = analyzeBundle(input.files, cdnAllowlist);
-  const decision = detectEntry(pages, input.entryPage);
-
   const blobs = new Map<string, Buffer>();
   const rows = input.files.map((f) => {
     const sha256 = sha256Hex(f.data);
@@ -90,25 +98,32 @@ export async function importBundle(
     return { path: f.path, sha256, size: f.data.length, mime: mimeForPath(f.path) };
   });
 
+  // 先用檔案路徑檢查入口（沒有 HTML、指定的入口不存在），避免寫入 blob 後才失敗留下孤立檔案
+  detectEntry(
+    input.files.filter((f) => isPagePath(f.path)).map((f) => ({ path: f.path, title: null })),
+    input.entryPage,
+  );
+
   const versionId = newId();
   await deps.db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock_shared(${BLOB_LOCK_KEY}::bigint)`);
+    // blob 與 head 無關：先寫入，避免大檔上傳期間一直鎖著專案列
     await putAll(deps.storage, blobs);
-    // 鎖住 project 列：同一專案同時匯入時版本編號不會重複
-    const locked = await tx
-      .select({ id: projects.id })
-      .from(projects)
-      .where(eq(projects.id, input.projectId))
-      .for('update');
-    if (locked.length === 0) throw new AppError('NOT_FOUND');
-    const [agg] = await tx
-      .select({ n: max(prototypeVersions.number) })
-      .from(prototypeVersions)
-      .where(eq(prototypeVersions.projectId, input.projectId));
+    // 鎖住 project 列：同一專案同時匯入時版本編號與 head 不會互相覆蓋
+    const project = await lockProject(tx, input.projectId);
+    const head = await loadVersionRow(tx, project.headVersionId);
+    const cdnAllowlist = head ? [...head.cdnAllowlist] : [];
+    const { report, pages } = analyzeBundle(input.files, cdnAllowlist);
+    const inheritedEntry =
+      input.entryPage === undefined && head && pages.some((p) => p.path === head.entryPage)
+        ? head.entryPage
+        : undefined;
+    const decision = detectEntry(pages, input.entryPage ?? inheritedEntry);
+    const number = await nextVersionNumber(tx, input.projectId);
     await tx.insert(prototypeVersions).values({
       id: versionId,
       projectId: input.projectId,
-      number: (agg?.n ?? 0) + 1,
+      number,
       contentKey: newContentKey(),
       entryPage: decision.entryPage,
       pages,
@@ -116,8 +131,20 @@ export async function importBundle(
       analysis: report,
       status: decision.status,
       entryCandidates: decision.candidates,
+      parentVersionId: head?.id ?? null,
+      kind: 'published',
+      source: 'upload',
+      message: input.message || null,
+      createdById: input.createdById,
+      manifestHash: manifestHashOf(rows),
     });
     await tx.insert(assets).values(rows.map((r) => ({ ...r, versionId })));
+    await advanceHeadIfNewer(tx, project, {
+      id: versionId,
+      number,
+      kind: 'published',
+      status: decision.status,
+    });
   });
   return { versionId };
 }

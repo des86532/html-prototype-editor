@@ -83,6 +83,46 @@ export interface GuestIdentityResponse {
   guestToken: string;
   guest: { guestId: string; name: string };
 }
+/** 版本間單一檔案的變更（依內容雜湊比較）。 */
+export interface VersionFileChange {
+  path: string;
+  change: 'added' | 'removed' | 'modified';
+  /** 比較基準版本中的檔案（added 時沒有） */
+  base?: AssetManifestEntry;
+  /** 目標版本中的檔案（removed 時沒有） */
+  target?: AssetManifestEntry;
+  /** 可以逐行比較（文字檔且兩邊都不超過大小上限） */
+  textDiffable: boolean;
+}
+
+/** GET /versions/:id/diff?base=:baseId：以 :id 為目標、base 為基準的檔案層級差異。 */
+export interface VersionDiffResponse {
+  base: { id: string; number: number };
+  target: { id: string; number: number };
+  /** 檔案清單完全相同 */
+  identical: boolean;
+  changes: VersionFileChange[];
+  unchangedCount: number;
+}
+
+/** 逐行差異的一段（unified diff hunk）。行內容不含結尾換行。 */
+export interface DiffHunk {
+  baseStart: number;
+  baseLines: number;
+  targetStart: number;
+  targetLines: number;
+  lines: { op: ' ' | '+' | '-'; text: string }[];
+}
+
+/** GET /versions/:id/diff/file?base=:baseId&path=:path */
+export interface VersionFileDiffResponse {
+  path: string;
+  change: VersionFileChange['change'];
+  hunks: DiffHunk[];
+  /** 差異太複雜，計算逾時（hunks 為空） */
+  tooComplex: boolean;
+}
+
 export interface InternalContentResponse {
   versionId: string;
   contentKey: string;
@@ -121,6 +161,9 @@ export const API_ROUTES = {
   updateVersion: { method: 'PATCH', path: '/versions/:id' },
   deleteVersion: { method: 'DELETE', path: '/versions/:id' },
   rotateContentKey: { method: 'POST', path: '/versions/:id/rotate-content-key' },
+  restoreVersion: { method: 'POST', path: '/versions/:id/restore' },
+  versionDiff: { method: 'GET', path: '/versions/:id/diff' },
+  versionFileDiff: { method: 'GET', path: '/versions/:id/diff/file' },
   liveVersion: { method: 'GET', path: '/versions/:id/live' },
   listThreads: { method: 'GET', path: '/versions/:id/threads' },
   listParticipants: { method: 'GET', path: '/versions/:id/participants' },

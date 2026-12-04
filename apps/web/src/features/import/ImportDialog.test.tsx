@@ -68,9 +68,12 @@ describe('ImportDialog', () => {
     const createVersionFromFile = vi.fn().mockResolvedValue({ version: v });
     const { onImported } = setup({ createVersionFromFile });
     await userEvent.upload(screen.getByLabelText('選擇檔案', { selector: 'input' }), html());
+    await userEvent.type(screen.getByLabelText('版本說明（選填）'), '  改標題  ');
     await userEvent.click(screen.getByRole('button', { name: '匯入' }));
     expect(await screen.findByText('安全性報告')).toBeInTheDocument();
-    expect(createVersionFromFile).toHaveBeenCalledWith('p1', expect.any(File), undefined);
+    expect(createVersionFromFile).toHaveBeenCalledWith('p1', expect.any(File), {
+      message: '改標題',
+    });
     await userEvent.click(screen.getByRole('button', { name: '完成' }));
     expect(onImported).toHaveBeenCalledWith(v);
   });
@@ -108,7 +111,9 @@ describe('ImportDialog', () => {
     await userEvent.click(await screen.findByRole('radio', { name: 'y.html' }));
     await userEvent.click(screen.getByRole('button', { name: '確認入口' }));
     expect(await screen.findByRole('button', { name: '完成' })).toBeInTheDocument();
-    expect(createVersionFromFile).toHaveBeenLastCalledWith('p1', expect.any(File), 'y.html');
+    expect(createVersionFromFile).toHaveBeenLastCalledWith('p1', expect.any(File), {
+      entryPage: 'y.html',
+    });
   });
 
   it('paste flow', async () => {

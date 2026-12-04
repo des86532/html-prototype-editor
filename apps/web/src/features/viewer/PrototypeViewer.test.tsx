@@ -31,6 +31,11 @@ const version: PrototypeVersion = {
     warnings: [],
   },
   status: 'ready',
+  parentVersionId: null,
+  kind: 'published',
+  source: 'upload',
+  message: null,
+  manifestHash: 'h1',
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 

@@ -18,6 +18,8 @@ import type {
   Markup,
   MarkupShape,
   VersionDetailResponse,
+  VersionDiffResponse,
+  VersionFileDiffResponse,
   VersionResponse,
 } from '@hpe/shared';
 import { apiClient, type ApiClient, type DownloadResult } from './apiClient';
@@ -41,11 +43,16 @@ export function createApi(c: ApiClient) {
     /** 貼上原始碼（JSON）。 */
     createVersionFromSource: (projectId: string, body: CreateVersionJsonBody) =>
       c.request<VersionResponse>('createVersion', { params: { id: projectId }, json: body }),
-    /** 上傳 .html/.htm/.zip（multipart，欄位名稱 `file`，可附 `entryPage`）。 */
-    createVersionFromFile: (projectId: string, file: File, entryPage?: string) => {
+    /** 上傳 .html/.htm/.zip（multipart，欄位名稱 `file`，可附 `entryPage`、`message`）。 */
+    createVersionFromFile: (
+      projectId: string,
+      file: File,
+      opts: { entryPage?: string; message?: string } = {},
+    ) => {
       const form = new FormData();
       form.append('file', file, file.name);
-      if (entryPage) form.append('entryPage', entryPage);
+      if (opts.entryPage) form.append('entryPage', opts.entryPage);
+      if (opts.message) form.append('message', opts.message);
       return c.request<VersionResponse>('createVersion', { params: { id: projectId }, form });
     },
     getVersion: (id: string) => c.request<VersionDetailResponse>('getVersion', { params: { id } }),
@@ -54,6 +61,19 @@ export function createApi(c: ApiClient) {
     deleteVersion: (id: string) => c.request<void>('deleteVersion', { params: { id } }),
     rotateContentKey: (id: string) =>
       c.request<VersionResponse>('rotateContentKey', { params: { id } }),
+    /** 以舊版內容建立新版本並成為目前版本（不改寫歷史）。 */
+    restoreVersion: (id: string) =>
+      c.request<VersionResponse>('restoreVersion', { params: { id } }),
+    versionDiff: (targetId: string, baseId: string) =>
+      c.request<VersionDiffResponse>('versionDiff', {
+        params: { id: targetId },
+        query: { base: baseId },
+      }),
+    versionFileDiff: (targetId: string, baseId: string, path: string) =>
+      c.request<VersionFileDiffResponse>('versionFileDiff', {
+        params: { id: targetId },
+        query: { base: baseId, path },
+      }),
 
     listParticipants: (versionId: string) =>
       c.request<ParticipantsResponse>('listParticipants', { params: { id: versionId } }),

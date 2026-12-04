@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   COMMENT_LIMITS,
+  VERSION_LIMITS,
   MARKUP_COLORS,
   MARKUP_LIMITS,
   MESSAGE_LIMITS,
@@ -175,6 +176,10 @@ export const SecurityReportSchema = z.object({
   warnings: z.array(z.string()),
 });
 
+/** published：正式版本；proposal：待審版本（只有擁有者看得到，接受後才成為正式版本） */
+export const VersionKindSchema = z.enum(['published', 'proposal']);
+export const VersionSourceSchema = z.enum(['upload', 'restore', 'ai_edit', 'manual_edit']);
+
 export const PrototypeVersionSchema = z.object({
   id: IdSchema,
   projectId: IdSchema,
@@ -188,6 +193,14 @@ export const PrototypeVersionSchema = z.object({
   status: z.enum(['processing', 'ready', 'rejected']),
   /** 多個 html 且沒有 index.html 時，列出候選讓使用者選（M2 entryDetect） */
   entryCandidates: z.array(z.string()).optional(),
+  /** 上一個版本（版本歷史的 DAG）；第一版或上一版已刪除且無法接回時為 null */
+  parentVersionId: IdSchema.nullable(),
+  kind: VersionKindSchema,
+  source: VersionSourceSchema,
+  /** 版本說明（上傳時填寫，或系統產生，例如「還原自 v2」） */
+  message: z.string().nullable(),
+  /** sha256(依路徑排序的 `path:sha256` 以換行串接)；相同代表檔案內容完全相同 */
+  manifestHash: z.string(),
   createdAt: IsoDateSchema,
 });
 
@@ -195,6 +208,8 @@ export const ProjectSchema = z.object({
   id: IdSchema,
   name: z.string().min(1).max(120),
   ownerId: IdSchema,
+  /** 目前正式版本（主線 head）；沒有可用版本時為 null */
+  headVersionId: IdSchema.nullable(),
   createdAt: IsoDateSchema,
 });
 
@@ -213,10 +228,13 @@ export const ShareLinkSchema = z.object({
 
 export const CreateProjectBodySchema = z.object({ name: z.string().trim().min(1).max(120) });
 
+export const VersionMessageSchema = z.string().trim().max(VERSION_LIMITS.maxMessageLength);
+
 export const CreateVersionJsonBodySchema = z.object({
   /** 貼上原始碼 */
   html: z.string().min(1),
   entryPage: z.string().optional(),
+  message: VersionMessageSchema.optional(),
 });
 
 export const UpdateVersionBodySchema = z.object({

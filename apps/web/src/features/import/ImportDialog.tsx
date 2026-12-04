@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type DragEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { UPLOAD_LIMITS, type PrototypeVersion } from '@hpe/shared';
+import { UPLOAD_LIMITS, VERSION_LIMITS, type PrototypeVersion } from '@hpe/shared';
 import { api as defaultApi, type Api } from '@/lib/api';
 import { messageForError } from '@/lib/errorMessages';
 import { Modal } from '@/features/ui/Modal';
@@ -56,6 +56,7 @@ function ImportBody({
   const [tab, setTab] = useState<Tab>('file');
   const [file, setFile] = useState<File | null>(null);
   const [source, setSource] = useState('');
+  const [message, setMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   /** 伺服器回傳 IMPORT_ENTRY_REQUIRED：尚未建立版本，需帶入口重新送出。 */
@@ -69,6 +70,7 @@ function ImportBody({
   const [done, setDone] = useState<PrototypeVersion | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pasteId = useId();
+  const messageId = useId();
 
   const finish = (v: PrototypeVersion) => {
     setDone(v);
@@ -78,13 +80,18 @@ function ImportBody({
 
   const submitMutation = useMutation({
     mutationFn: (entryPage?: string) => {
+      const note = message.trim();
       if (tab === 'file') {
         if (!file) throw new Error('no file');
-        return api.createVersionFromFile(projectId, file, entryPage);
+        return api.createVersionFromFile(projectId, file, {
+          ...(entryPage ? { entryPage } : {}),
+          ...(note ? { message: note } : {}),
+        });
       }
       return api.createVersionFromSource(projectId, {
         html: source,
         ...(entryPage ? { entryPage } : {}),
+        ...(note ? { message: note } : {}),
       });
     },
     onSuccess: ({ version }) => {
@@ -279,6 +286,21 @@ function ImportBody({
               />
             </div>
           )}
+
+          <div className="space-y-1">
+            <label htmlFor={messageId} className="field-label">
+              版本說明（選填）
+            </label>
+            <input
+              id={messageId}
+              type="text"
+              value={message}
+              maxLength={VERSION_LIMITS.maxMessageLength}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="例如：調整首頁標題與按鈕顏色"
+              className="input"
+            />
+          </div>
 
           {busy && (
             <div role="status" aria-live="polite" className="space-y-1">

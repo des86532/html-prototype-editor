@@ -80,10 +80,14 @@ describe('ApiClient', () => {
 
   it('uploads files as multipart (no manual content-type)', async () => {
     const { api, fetchImpl } = client(() => json({ version: {} }));
-    await api.createVersionFromFile('p1', new File(['<html>'], 'a.html'), 'a.html');
+    await api.createVersionFromFile('p1', new File(['<html>'], 'a.html'), {
+      entryPage: 'a.html',
+      message: '說明',
+    });
     const init = fetchImpl.mock.calls[0]![1];
     expect(init.body).toBeInstanceOf(FormData);
     expect((init.body as FormData).get('entryPage')).toBe('a.html');
+    expect((init.body as FormData).get('message')).toBe('說明');
     expect((init.headers as Record<string, string>)['content-type']).toBeUndefined();
   });
 
