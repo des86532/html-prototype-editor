@@ -65,6 +65,20 @@ pnpm --filter @hpe/content start  # :5174
 
 要常駐、開機自動啟動、當機重啟，可用 pm2：`pm2 start "pnpm --filter @hpe/api start" --name hpe-api`（content 同理），再 `pm2 startup && pm2 save`。
 
+目前 Mac mini 的做法：正式環境是獨立的 clone `~/hpe-prod`（放內建磁碟；launchd 讀外接碟可能卡在 macOS 授權視窗），由 launchd 常駐：`com.nail-it-tech.hpe.api`、`com.nail-it-tech.hpe.content`、`com.nail-it-tech.hpe.postgres`（port 5439）、`com.nail-it-tech.hpe.tunnel`。
+
+### 更新正式環境
+
+不要在 `~/hpe-prod` 直接改程式；合併到 `main` 後，在任一 clone 執行：
+
+```bash
+scripts/deploy-macmini.sh              # 預覽：列出待部署的 commit 與 DB migration，不做變更
+scripts/deploy-macmini.sh --apply      # 備份 DB → fast-forward 到 origin/main → install/build → db:migrate → 重啟 launchd → /healthz 檢查
+scripts/deploy-macmini.sh --apply --web  # 另外部署前端到 Cloudflare Pages
+```
+
+DB 備份放在 `~/hpe-prod/.data/backups/`。健康檢查失敗時，腳本會印出回滾指令（`git reset --hard <舊 commit>` 加 `pg_restore`）。
+
 ## 2. Cloudflare Tunnel
 
 `nail-it-tech.cc` 的 DNS 要在 Cloudflare。
