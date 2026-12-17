@@ -1,0 +1,45 @@
+# Mac mini 正式環境的入口：只給 tailnet 連入（Tailscale Service 以 TCP 原樣轉到這裡），
+# Caddy 負責 TLS（Cloudflare DNS 驗證的萬用憑證）、前端靜態檔與 /api 反向代理。
+# 由 scripts/deploy-macmini.sh 複製到 $HPE_CADDY_DIR；變數來自 $HPE_CADDY_DIR/caddy.env。
+{
+	admin off
+	default_bind 127.0.0.1
+	https_port {$HPE_CADDY_PORT:8443}
+	auto_https disable_redirects
+}
+
+(tls_cloudflare) {
+	tls {
+		dns cloudflare {$CLOUDFLARE_API_TOKEN}
+		resolvers 1.1.1.1
+	}
+}
+
+# 主應用：前端 + /api（與原本 Pages Function 相同：去掉 /api 前綴後轉給 API）
+{$HPE_DOMAIN} {
+	import tls_cloudflare
+	encode zstd gzip
+
+	handle_path /api/* {
+		# /internal/* 只給 content server 經 127.0.0.1 使用
+		@internal path /internal /internal/*
+		respond @internal 404
+		reverse_proxy 127.0.0.1:5175
+	}
+
+	handle {
+		root * {$HPE_WEB_ROOT}
+		# 由 apps/web 建置產生的 _headers 轉成（CSP 等安全標頭）
+		import {$HPE_CADDY_DIR}/web-headers.caddy
+		try_files {path} /index.html
+		file_server {
+			hide _headers _redirects
+		}
+	}
+}
+
+# prototype 內容：{contentKey}.{HPE_DOMAIN}
+*.{$HPE_DOMAIN} {
+	import tls_cloudflare
+	reverse_proxy 127.0.0.1:5174
+}
