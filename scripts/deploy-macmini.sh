@@ -122,6 +122,8 @@ pnpm db:migrate
 #    執行期靠 tsx 啟動，必須已列在 api/content 的 dependencies 才能移除 devDependencies。
 if node -e 'for (const p of ["apps/api", "apps/content"]) if (!require(`./${p}/package.json`).dependencies?.tsx) process.exit(1)'; then
   pnpm install --frozen-lockfile --prod
+  # install --prod 只解除連結，檔案仍留在 node_modules/.pnpm；prune 才會真的刪掉
+  pnpm prune --prod
 else
   echo "（保留 devDependencies：tsx 尚未列為 api/content 的執行期相依）"
 fi
